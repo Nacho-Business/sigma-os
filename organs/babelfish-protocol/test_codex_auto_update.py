@@ -33,7 +33,7 @@ def test_command_builder_and_dry_run_and_off_switch(tmp_path: Path) -> None:
     img.write_bytes(b"png")
     cmd = build_codex_command("codex", tmp_path, "fix", model="gpt-5", image_path=img)
     assert cmd[:6] == ["codex", "exec", "--cd", str(tmp_path), "--sandbox", "workspace-write"]
-    assert "--ephemeral" in cmd and "--image" in cmd and "--model" in cmd
+    assert "--ephemeral" in cmd and "--image" in cmd and "--model" in cmd and cmd[-1] == "-"
 
     dry = run_auto_update(tmp_path, "update docs", dry_run=True)
     assert dry["status"] == "dry_run" and dry["exit_code"] == 0

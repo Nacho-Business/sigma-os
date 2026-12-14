@@ -60,6 +60,7 @@ def build_codex_command(
     *,
     model: str | None = None,
     image_path: Path | None = None,
+    use_stdin: bool = True,
 ) -> list[str]:
     """Build bounded non-interactive `codex exec` command inside worktree."""
     cmd = [codex_bin, "exec", "--cd", str(worktree), "--sandbox", "workspace-write", "--ephemeral"]
@@ -67,7 +68,7 @@ def build_codex_command(
         cmd.extend(["--image", str(image_path)])
     if model:
         cmd.extend(["--model", model])
-    cmd.append(prompt)
+    cmd.append("-" if use_stdin else prompt)
     return cmd
 
 
@@ -94,15 +95,23 @@ def _acquire_lock(lock_path: Path) -> None:
         os.close(fd)
 
 
-def _run_subprocess(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        cmd,
-        cwd=str(cwd),
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-    )
+def _run_subprocess(
+    cmd: list[str],
+    cwd: Path,
+    timeout: int = 300,
+    stdin_text: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    kwargs: dict[str, Any] = {
+        "cwd": str(cwd),
+        "capture_output": True,
+        "text": True,
+        "timeout": timeout,
+    }
+    if stdin_text is not None:
+        kwargs["input"] = stdin_text
+    else:
+        kwargs["stdin"] = subprocess.DEVNULL
+    return subprocess.run(cmd, **kwargs)
 
 
 def _default_gate_runner(worktree: Path, python_bin: str) -> tuple[bool, str]:
@@ -213,11 +222,12 @@ def run_auto_update(
             return {"status": "error", "exit_code": 1, "reason": add_wt.stderr.strip() or add_wt.stdout.strip()}
 
         wt_img = wt_dir / "babelfish.png"
-        codex_cmd = build_codex_command(resolved_codex, wt_dir, _wrap_prompt(task), model=model, image_path=wt_img if wt_img.is_file() else None)
+        wrapped = _wrap_prompt(task)
+        codex_cmd = build_codex_command(resolved_codex, wt_dir, wrapped, model=model, image_path=wt_img if wt_img.is_file() else None, use_stdin=True)
         if codex_runner is not None:
             c_rc, c_out = codex_runner(codex_cmd, wt_dir)
         else:
-            proc = _run_subprocess(codex_cmd, wt_dir, timeout=600)
+            proc = _run_subprocess(codex_cmd, wt_dir, timeout=600, stdin_text=wrapped)
             c_rc, c_out = proc.returncode, (proc.stdout + "\n" + proc.stderr).strip()
 
         if c_rc != 0:
