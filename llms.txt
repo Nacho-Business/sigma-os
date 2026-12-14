@@ -1,0 +1,34 @@
+# SIGMA-OS (`Nacho-Business/sigma-os`)
+
+> Sovereign Household AI Fleet + Code-Enforced Governance Seed (v2026.12).
+> Pure Python stdlib / POSIX / C99 organs designed to run cold with zero network calls and zero secrets, and to plug directly under chat-hub / AOS / UCF setups.
+
+## Primary Entry Points
+- [babelfish.png](babelfish.png): Optical + PNG-chunk Babelfish Protocol carrier ("stick this image of a fish in your chat bot").
+- [README.md](README.md): Overview, install, 15-organ map, C99 kernel & Kintsugi quickstart.
+- [START_HERE.md](START_HERE.md): Discovery-First onboarding and Doors (-1 / 0 / 1 / 2).
+- [CONTRIBUTING.md](CONTRIBUTING.md): UCF-aligned authority contract, 6 evidence labels, Small-Fix Fast Path.
+- [CONSTITUTION.md](CONSTITUTION.md): Seven constitutional articles (Consent, Proof, Retention, Size, Honesty, Verifier, Boundary).
+- [LAWS.md](LAWS.md) & [RECEIPTS.md](RECEIPTS.md): Operational invariants and receipted baselines.
+- [interop/AOS_INTEROP.md](interop/AOS_INTEROP.md): Step-by-step guide for running SIGMA organs underneath AOS / UCF workflows.
+
+## Organs (`organs/`)
+- `organs/consent-gated-join/`: `mag_introduce.py`, `fleet_enroll.py` - proof-of-generation gated node join.
+- `organs/cost-priced/`: `cost_model.py`, `fleet_cost_ledger.py`, `route1_cost.py` - compute/power cost tracking.
+- `organs/dispatch-exactly-once/`: `route1_dispatch.py`, `route1_queue.py`, `route1_corpus.py` - exactly-once queued dispatch.
+- `organs/fleet-visible/`: `fleet_heartbeat_collect.py`, `fleet_door.py`, `sigma_fleet.html` - live node health UI.
+- `organs/merkle-chained-memory/`: Tamper-evident hash-chained memory and verification.
+- `organs/retention-bounded/`: `log_smith.sh`, `scan_smith.sh`, `room_rotate.py` - dry-run-first bounded log/cache sweeps.
+- `organs/thermal-decay-guard/`: `thermal_guard.py` - thermal throttling/backoff guard.
+- `organs/config-sealed/`: `config_seal.py` - CRLF/LF-normalized SHA-256 integrity seal (`verify`, `update --by --note`).
+- `organs/violation-ratcheted/`: `violation_ratchet.py` - baseline-frozen code hygiene ratchet (`check`, `baseline-update`, `prune`).
+- `organs/duplicate-service-gate/`: `duplicate_gate.py` - `--kill-class` scoped duplicate-daemon gate & headless `IgnoreNew` task audit.
+- `organs/quota-paced/`: `quota_pacer.py` - `50/80/95%` deduped alarms, fail-open cap switch, TTL failure quarantine, free-first `pick_model()`.
+- `organs/closed-harvest-loop/`: `wave_consumer.py`, `probation_ratchet.py`, `compounding_loop.py` - idempotent `op="consume"` digest, non-inflation probation gate, novelty dedupe, `ThreadSafeReceiptChain`.
+- `organs/immune-monitored/`: `immune_shell.py` - tri-state organ monitor (`healthy` / `paused` / `unhealthy` / `degraded`).
+- `organs/aos-bridge/`: `profile_drift_lint.py` (canonical multi-bot rule linter) + `public_release_gate.py` (secrets, personal paths, private-lane terms, `llms.txt`, license consistency).
+- `organs/babelfish-protocol/`: `babelfish.py` (`mint`, `decode`, `verify`, `selftest`) - optical PNG card + `sigma_babelfish_v1` chunk anchored to repo source Merkle root.
+
+## Verification Commands
+- `python verify_seed.py` - verifies `SEED_MANIFEST.sha256`, `babelfish.png` Merkle root, `public_release_gate.py`, and `pytest organs -q`.
+- `python -m pytest organs -q` - runs all organ test suites cold.

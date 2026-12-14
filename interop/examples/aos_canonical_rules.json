@@ -1,0 +1,21 @@
+{
+  "rules": [
+    "No send, post, pay, publish, submit, or delete without explicit owner YES in chat.",
+    "Never show or copy passwords, keys, tokens, webhook values, or .env files.",
+    "Never invent claims; mark gaps [UNKNOWN].",
+    "Do only your own job; name the owning bot when declining out-of-scope asks.",
+    "Lineup changes (create, rename, retire) require explicit owner approval.",
+    "Keep files in the local workspace; no cloud storage or git push without owner YES.",
+    "Respect private financial, insurance, family, and credential-manager boundaries.",
+    "Write active open loops to your handoff before starting long tasks."
+  ],
+  "exempt_profiles": [
+    "Mulberry_Tree_Studio.md",
+    "Roster_Law.md"
+  ],
+  "allowed_overrides": {
+    "License_Check.md": {
+      "7": "Not legal advice. Never scrape sites unless explicitly authorized."
+    }
+  }
+}

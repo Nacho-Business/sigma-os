@@ -38,7 +38,28 @@ SCRIPTS = {
 EXPECTED_UNITS = {"log-smith", "scan-smith"}
 PERSISTENT_TIMERS = {"log-smith", "scan-smith"}
 
-BASH = shutil.which("bash")
+def _find_bash() -> str | None:
+    if os.name == "nt":
+        for candidate in (
+            r"C:\Program Files\Git\bin\bash.exe",
+            r"C:\Program Files\Git\usr\bin\bash.exe",
+        ):
+            if os.path.isfile(candidate):
+                return candidate
+    return shutil.which("bash")
+
+
+def _to_bash_path(raw: str) -> str:
+    if os.name != "nt" or not BASH:
+        return raw
+    if "system32" in BASH.lower() and len(raw) >= 3 and raw[1] == ":" and raw[2] in ("\\", "/"):
+        drive = raw[0].lower()
+        rest = raw[2:].replace("\\", "/")
+        return f"/mnt/{drive}{rest}"
+    return raw
+
+
+BASH = _find_bash()
 
 
 def unit_path(name: str, kind: str) -> Path:
@@ -54,9 +75,13 @@ def parse_unit(path: Path) -> configparser.ConfigParser:
 
 def run_sh(script: Path, args: list[str], env_extra: dict[str, str]) -> subprocess.CompletedProcess:
     env = os.environ.copy()
-    env.update(env_extra)
+    env.update({k: _to_bash_path(v) for k, v in env_extra.items()})
     return subprocess.run(
-        [BASH, str(script), *args], env=env, capture_output=True, text=True, timeout=120
+        [BASH, _to_bash_path(str(script)), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
 
 

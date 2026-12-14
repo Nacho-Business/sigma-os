@@ -1,0 +1,5 @@
+# Example private-lane terms that must never leak into public PRs or repos.
+# Replace or extend with your real private repo/catalog/tax folder names.
+private_catalog_alpha
+internal_tax_vault
+staging_secret_bridge
