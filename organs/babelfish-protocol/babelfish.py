@@ -21,6 +21,7 @@ from typing import Any
 
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 CHUNK_KEYWORD = "sigma_babelfish_v1"
+GROW_CHUNK_KEYWORD = "sigma_grow_py_v1"
 EXCLUDE_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules", "var", "logs", "kintsugi_smoke_shots"}
 EXCLUDE_FILES = {"babelfish.png", "SEED_MANIFEST.sha256"}
 
@@ -137,23 +138,28 @@ def _iter_png_chunks(png_bytes: bytes) -> list[tuple[bytes, bytes]]:
     return chunks
 
 
-def embed_text_chunk(png_bytes: bytes, keyword: str, text: str) -> bytes:
-    """Replace any prior matching tEXt chunk and insert updated chunk before IEND."""
+def _embed_custom_chunk(png_bytes: bytes, ctype: bytes, keyword: str, body: bytes) -> bytes:
+    """Replace prior matching keyword chunk of type ctype and insert before IEND."""
     key_b = keyword.encode("latin-1")
     chunks = _iter_png_chunks(png_bytes)
-    new_chunks = [PNG_SIG]
-    payload_chunk = _png_chunk(b"tEXt", key_b + b"\x00" + text.encode("latin-1"))
+    out = [PNG_SIG]
+    new_chunk = _png_chunk(ctype, body)
     inserted = False
-    for ctype, data in chunks:
-        if ctype == b"tEXt" and data.startswith(key_b + b"\x00"):
+    for cur_type, data in chunks:
+        if cur_type == ctype and data.startswith(key_b + b"\x00"):
             continue
-        if ctype == b"IEND" and not inserted:
-            new_chunks.append(payload_chunk)
+        if cur_type == b"IEND" and not inserted:
+            out.append(new_chunk)
             inserted = True
-        new_chunks.append(_png_chunk(ctype, data))
+        out.append(_png_chunk(cur_type, data))
     if not inserted:
-        new_chunks.append(payload_chunk)
-    return b"".join(new_chunks)
+        out.append(new_chunk)
+    return b"".join(out)
+
+
+def embed_text_chunk(png_bytes: bytes, keyword: str, text: str) -> bytes:
+    """Embed uncompressed Latin-1 tEXt chunk."""
+    return _embed_custom_chunk(png_bytes, b"tEXt", keyword, keyword.encode("latin-1") + b"\x00" + text.encode("latin-1"))
 
 
 def extract_text_chunk(png_bytes: bytes, keyword: str = CHUNK_KEYWORD) -> str:
@@ -163,6 +169,21 @@ def extract_text_chunk(png_bytes: bytes, keyword: str = CHUNK_KEYWORD) -> str:
         if ctype == b"tEXt" and data.startswith(prefix):
             return data[len(prefix) :].decode("latin-1")
     raise KeyError(f"missing PNG tEXt chunk: {keyword}")
+
+
+def embed_ztxt_chunk(png_bytes: bytes, keyword: str, text: str) -> bytes:
+    """Embed zlib-compressed UTF-8/Latin-1 payload inside standard PNG zTXt chunk."""
+    comp = zlib.compress(text.encode("utf-8"), level=9)
+    return _embed_custom_chunk(png_bytes, b"zTXt", keyword, keyword.encode("latin-1") + b"\x00\x00" + comp)
+
+
+def extract_ztxt_chunk(png_bytes: bytes, keyword: str = GROW_CHUNK_KEYWORD) -> str:
+    """Extract and decompress PNG zTXt chunk, verifying CRCs and compression byte."""
+    prefix = keyword.encode("latin-1") + b"\x00\x00"
+    for ctype, data in _iter_png_chunks(png_bytes):
+        if ctype == b"zTXt" and data.startswith(prefix):
+            return zlib.decompress(data[len(prefix) :]).decode("utf-8")
+    raise KeyError(f"missing PNG zTXt chunk: {keyword}")
 
 
 def _fallback_minimal_png() -> bytes:
@@ -194,77 +215,73 @@ def _render_card_png(payload: dict[str, Any]) -> bytes:
 
 def build_payload(repo_root: Path) -> dict[str, Any]:
     root_hex, count = compute_source_merkle_root(repo_root)
+    grow_path = repo_root / "boot" / "mag_grow.py"
+    grow_sha = hashlib.sha256(grow_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() if grow_path.is_file() else ""
     return {
         "schema": "sigma_babelfish.v1",
         "repo": "github.com/Nacho-Business/sigma-os",
         "merkle_root": root_hex,
         "source_files": count,
+        "grow_chunk": GROW_CHUNK_KEYWORD if grow_sha else None,
+        "grow_sha256": grow_sha or None,
         "articles": ["Consent", "Proof", "Retention", "Size", "Honesty", "Verifier", "Boundary"],
-        "discovery_interview": [
-            "coordination_shape",
-            "approval_strictness",
-            "host_isolation",
-            "quota_windows",
-            "active_lineup",
-            "private_boundaries",
-        ],
-        "commands": {
-            "verify_seed": "python verify_seed.py",
-            "profile_drift_lint": "python organs/aos-bridge/profile_drift_lint.py",
-            "public_release_gate": "python organs/aos-bridge/public_release_gate.py",
-            "config_seal": "python organs/config-sealed/config_seal.py",
-        },
+        "discovery_interview": ["coordination_shape", "approval_strictness", "host_isolation", "quota_windows", "active_lineup", "private_boundaries"],
+        "commands": {"mag_grow": "python boot/mag_grow.py --probe", "verify_seed": "python verify_seed.py", "profile_drift_lint": "python organs/aos-bridge/profile_drift_lint.py", "public_release_gate": "python organs/aos-bridge/public_release_gate.py"},
     }
 
 
 def mint_carrier(repo_root: Path, out_path: Path) -> dict[str, Any]:
     payload = build_payload(repo_root)
-    base_png = _render_card_png(payload)
-    json_str = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    final_png = embed_text_chunk(base_png, CHUNK_KEYWORD, json_str)
+    png = _render_card_png(payload)
+    png = embed_text_chunk(png, CHUNK_KEYWORD, json.dumps(payload, sort_keys=True, separators=(",", ":")))
+    grow_path = repo_root / "boot" / "mag_grow.py"
+    if grow_path.is_file():
+        grow_text = grow_path.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+        png = embed_ztxt_chunk(png, GROW_CHUNK_KEYWORD, grow_text)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(final_png)
-    return {
-        "status": "minted",
-        "path": str(out_path),
-        "bytes": len(final_png),
-        "merkle_root": payload["merkle_root"],
-        "source_files": payload["source_files"],
-    }
+    out_path.write_bytes(png)
+    return {"status": "minted", "path": str(out_path), "bytes": len(png), "merkle_root": payload["merkle_root"], "grow_sha256": payload["grow_sha256"], "source_files": payload["source_files"]}
 
 
 def decode_carrier(png_path: Path) -> dict[str, Any]:
-    raw = extract_text_chunk(png_path.read_bytes(), CHUNK_KEYWORD)
-    data = json.loads(raw)
+    data = json.loads(extract_text_chunk(png_path.read_bytes(), CHUNK_KEYWORD))
     if not isinstance(data, dict) or data.get("schema") != "sigma_babelfish.v1":
         raise ValueError("unexpected babelfish payload schema")
     return data
+
+
+def extract_grow(png_path: Path, out_path: Path) -> dict[str, Any]:
+    """Extract zTXt-embedded mag_grow.py only if SHA-256 matches signed payload."""
+    raw = png_path.read_bytes()
+    payload = json.loads(extract_text_chunk(raw, CHUNK_KEYWORD))
+    exp_sha = payload.get("grow_sha256")
+    if not exp_sha:
+        raise ValueError("image contains no grow_sha256 anchor")
+    src = extract_ztxt_chunk(raw, GROW_CHUNK_KEYWORD)
+    got_sha = hashlib.sha256(src.encode("utf-8")).hexdigest()
+    if got_sha != exp_sha:
+        raise ValueError(f"grow_sha256 mismatch: {got_sha} != {exp_sha}")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(src, encoding="utf-8", newline="\n")
+    return {"status": "extracted", "path": str(out_path), "sha256": got_sha, "bytes": len(src)}
 
 
 def verify_carrier(png_path: Path, repo_root: Path) -> dict[str, Any]:
     if not png_path.is_file():
         return {"status": "fail", "exit_code": 1, "reason": f"missing image: {png_path}"}
     try:
-        payload = decode_carrier(png_path)
+        raw = png_path.read_bytes()
+        payload = json.loads(extract_text_chunk(raw, CHUNK_KEYWORD))
+        if payload.get("grow_sha256"):
+            got = hashlib.sha256(extract_ztxt_chunk(raw, GROW_CHUNK_KEYWORD).encode("utf-8")).hexdigest()
+            if got != payload["grow_sha256"]:
+                return {"status": "fail", "exit_code": 1, "reason": "embedded mag_grow zTXt sha256 mismatch"}
     except Exception as exc:  # noqa: BLE001 - explicit surface
         return {"status": "fail", "exit_code": 1, "reason": f"invalid babelfish chunk: {exc}"}
     live_root, live_count = compute_source_merkle_root(repo_root)
     if payload.get("merkle_root") != live_root or payload.get("source_files") != live_count:
-        return {
-            "status": "fail",
-            "exit_code": 1,
-            "reason": "repo source Merkle root drifted (re-mint babelfish.png)",
-            "expected_root": payload.get("merkle_root"),
-            "live_root": live_root,
-            "expected_files": payload.get("source_files"),
-            "live_files": live_count,
-        }
-    return {
-        "status": "pass",
-        "exit_code": 0,
-        "merkle_root": live_root,
-        "source_files": live_count,
-    }
+        return {"status": "fail", "exit_code": 1, "reason": "repo source Merkle root drifted (re-mint babelfish.png)", "expected_root": payload.get("merkle_root"), "live_root": live_root}
+    return {"status": "pass", "exit_code": 0, "merkle_root": live_root, "grow_sha256": payload.get("grow_sha256"), "source_files": live_count}
 
 
 def selftest() -> int:
@@ -290,6 +307,9 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--out", type=Path, default=Path("babelfish.png"))
     d = sub.add_parser("decode", help="Decode embedded JSON payload from babelfish.png.")
     d.add_argument("image", type=Path)
+    eg = sub.add_parser("extract-grow", help="Extract hash-verified mag_grow.py from babelfish.png zTXt chunk.")
+    eg.add_argument("image", type=Path)
+    eg.add_argument("--out", type=Path, default=Path("mag_grow.py"))
     v = sub.add_parser("verify", help="Verify babelfish.png PNG CRCs and repo Merkle root.")
     v.add_argument("image", type=Path)
     v.add_argument("--repo", type=Path, default=Path("."))
@@ -304,6 +324,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "decode":
         print(json.dumps(decode_carrier(args.image.resolve()), indent=2))
+        return 0
+    if args.cmd == "extract-grow":
+        print(json.dumps(extract_grow(args.image.resolve(), args.out.resolve()), indent=2))
         return 0
     res = verify_carrier(args.image.resolve(), args.repo.resolve())
     print(json.dumps(res, indent=2) if args.as_json else f"BABELFISH {res['status'].upper()}: {res.get('reason') or res['merkle_root'][:16]}")

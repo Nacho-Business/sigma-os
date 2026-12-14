@@ -27,7 +27,8 @@
 - `organs/closed-harvest-loop/`: `wave_consumer.py`, `probation_ratchet.py`, `compounding_loop.py` - idempotent `op="consume"` digest, non-inflation probation gate, novelty dedupe, `ThreadSafeReceiptChain`.
 - `organs/immune-monitored/`: `immune_shell.py` - tri-state organ monitor (`healthy` / `paused` / `unhealthy` / `degraded`).
 - `organs/aos-bridge/`: `profile_drift_lint.py` (canonical multi-bot rule linter) + `public_release_gate.py` (secrets, personal paths, private-lane terms, `llms.txt`, license consistency).
-- `organs/babelfish-protocol/`: `babelfish.py` (`mint`, `decode`, `verify`, `selftest`) - optical PNG card + `sigma_babelfish_v1` chunk anchored to repo source Merkle root.
+- `organs/babelfish-protocol/`: `babelfish.py` (`mint`, `decode`, `extract-grow`, `verify`, `selftest`) - optical PNG card + `sigma_babelfish_v1` `tEXt` + `sigma_grow_py_v1` `zTXt` bootstrap quine.
+- `boot/mag_grow.py`: Hermes-style `--probe` / `--init-spec` / `--dry-run` / `--apply` / `--doctor` idempotent machine builder.
 
 ## Verification Commands
 - `python verify_seed.py` - verifies `SEED_MANIFEST.sha256`, `babelfish.png` Merkle root, `public_release_gate.py`, and `pytest organs -q`.

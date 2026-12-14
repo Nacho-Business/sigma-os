@@ -22,8 +22,10 @@ Inspired by AOS `Roster Law`'s Discovery-First rule, do not blindly mirror someo
 
 ### Door -1 - Stick This Fish in Your Chatbot (Zero Install)
 Download **[babelfish.png](babelfish.png)** and attach it to any vision-capable chat session (Grok, ChatGPT, Gemini, Claude, or an AOS Hub). Ask: *"Read this Babelfish Protocol card and run the Discovery Interview for my setup."*
-If you also have Python locally, verify its embedded cryptographic anchor with:
-`python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .`
+If you have Python locally, verify and grow directly from the fish PNG (`zTXt` quine -> [`boot/mag_grow.py`](boot/mag_grow.py)):
+- `python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .`
+- `python organs/babelfish-protocol/babelfish.py extract-grow babelfish.png --out mag_grow.py`
+- `python mag_grow.py --probe --init-spec mag_spec.json && python mag_grow.py --spec mag_spec.json --dry-run` (pass `--apply` after reviewing, then `--doctor`)
 
 ### Door 0 - Ten Minutes, Install Nothing
 Read in order:

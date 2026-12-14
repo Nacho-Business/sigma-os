@@ -149,11 +149,11 @@ def render_optical_card_png(payload: dict[str, Any]) -> bytes | None:
             "# Verify entire repo integrity + tests cold ($0, 0 network):",
             "python verify_seed.py",
         ]),
-        ("07. CRYPTOGRAPHIC ANCHOR & MULTIPROOF (TIER 1)", False, [
-            "This PNG embeds a machine-verifiable tEXt chunk (`sigma_babelfish_v1`) containing",
-            "the structured protocol + O(k log(n/k)) Merkle anchor over every repo source file.",
-            "Hard rule for merged bots (Globe / Site / Research): 1 repo per session + OS perms",
-            "(`chmod 700`) for private tax/financial folders -- prose alone is not security.",
+        ("07. CRYPTOGRAPHIC ANCHOR & EMBEDDED GROW QUINE", False, [
+            "This PNG embeds tEXt (`sigma_babelfish_v1`) + compressed zTXt (`sigma_grow_py_v1`,",
+            "carrying boot/mag_grow.py) hash-locked to the anchor below. Extract & grow on any box:",
+            "  python organs/babelfish-protocol/babelfish.py extract-grow babelfish.png --out mag_grow.py",
+            "  python mag_grow.py --probe  |  python mag_grow.py --spec spec.json --apply --doctor",
         ]),
     ]
 
@@ -177,10 +177,10 @@ def render_optical_card_png(payload: dict[str, Any]) -> bytes | None:
 
     draw.rectangle([0, h - 86, w, h], fill="#0B1220")
     draw.rectangle([0, h - 86, w, h - 82], fill="#38BDF8")
+    grow_short = (payload.get("grow_sha256") or "none")[:12]
     foot = (
-        f"MERKLE_ROOT={payload['merkle_root'][:16]}..  |  "
-        f"FILES={payload['source_files']}  |  "
-        f"DECODE: python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo ."
+        f"MERKLE={payload['merkle_root'][:12]}.. | GROW_SHA={grow_short}.. | FILES={payload['source_files']} | "
+        f"VERIFY: python organs/babelfish-protocol/babelfish.py verify babelfish.png"
     )
     draw.text((44, h - 54), foot, font=f_foot, fill="#E2E8F0")
 

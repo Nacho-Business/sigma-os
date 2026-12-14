@@ -10,10 +10,14 @@ Drop `babelfish.png` into any vision-capable AI chat (Grok, ChatGPT, Gemini, Cla
 
 > *"Read this Babelfish Protocol card and run the 6-Question Discovery Interview against my setup."*
 
-Under the hood, the exact same PNG also carries a machine-verifiable `tEXt` chunk (`sigma_babelfish_v1`) anchored to this repo's source Merkle root:
+Under the hood, the exact same PNG also embeds a machine-verifiable `tEXt` chunk (`sigma_babelfish_v1`) anchored to this repo's source Merkle root **and** a compressed `zTXt` quine (`sigma_grow_py_v1`) carrying [`boot/mag_grow.py`](boot/mag_grow.py):
 
 ```bash
 python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .
+python organs/babelfish-protocol/babelfish.py extract-grow babelfish.png --out mag_grow.py
+python mag_grow.py --probe --init-spec mag_spec.json
+python mag_grow.py --spec mag_spec.json --dry-run    # inspect plan first; --apply writes ~/.sigma-mag
+python mag_grow.py --doctor --repo .
 ```
 
 ## Start Here

@@ -5,7 +5,7 @@ AOS and SIGMA-OS solved two halves of the same problem:
 - **AOS / UCF strength:** human-in-the-loop tap-card `YES` authority, clear role boundaries, Small-Fix Fast Path (`<=3` files, `<=50` lines), Discovery-First onboarding, and 6-tier evidence labeling.
 - **SIGMA-OS / MAG strength:** deterministic, code-enforced local checks so critical invariants never rely purely on prompt memory.
 
-You do not have to throw away your Hub bot, your specialist lineup, or your `YES` approval gate to use SIGMA-OS. Drop **[babelfish.png](../babelfish.png)** straight into your Hub or `Roster Law` chat for instant optical onboarding, then wire the deterministic local checks below underneath your existing workflow.
+You do not have to throw away your Hub bot, your specialist lineup, or your `YES` approval gate to use SIGMA-OS. Drop **[babelfish.png](../babelfish.png)** straight into your Hub or `Roster Law` chat for instant optical onboarding (or run `python boot/mag_grow.py --probe --aos-profiles /path/to/bot_profiles --init-spec mag_spec.json` and `--dry-run` -> `--apply` -> `--doctor`), then wire the deterministic local checks below underneath your existing workflow.
 
 ---
 
