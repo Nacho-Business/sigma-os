@@ -1,6 +1,6 @@
-# SIGMA-OS - Sovereign Household AI Fleet & Code-Enforced Governance Seed
+# SIGMA-OS - Sovereign Infrastructure for Governed Mesh Agents
 
-> A field-tested operating system and governance kit for local-first AI estates: hardware reclamation, proof-gated fleet membership, tamper-evident receipt chains, live quota pacing, duplicate-service gates, and drop-in AOS/UCF interoperability.
+> Sovereign Infrastructure for Governed Mesh Agents: a field-tested operating system and governance kit for local-first AI estates, featuring hardware reclamation, proof-gated fleet membership, tamper-evident receipt chains, live quota pacing, duplicate-service gates, and drop-in AOS/UCF interoperability.
 
 ## Babelfish Protocol (Stick This Fish in Your Chatbot)
 

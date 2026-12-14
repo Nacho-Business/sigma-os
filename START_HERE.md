@@ -1,6 +1,6 @@
-# START HERE - Discovery-First Boot Guide
+# START HERE - SIGMA-OS (Sovereign Infrastructure for Governed Mesh Agents)
 
-This seed is designed for two kinds of builders:
+This Sovereign Infrastructure for Governed Mesh Agents seed is designed for two kinds of builders:
 
 1. People running a **chat-hub / specialist-bot system** (such as AdventureNLearn's AOS or UCF setups) who want deterministic, code-enforced guardrails without giving up their hub-and-spoke workflow or `YES` approval model.
 2. People growing an **autonomous multi-device sovereign fleet** across reclaimed hardware, local models, and free/budget API lanes.

@@ -1,6 +1,6 @@
-# SIGMA-OS (`Nacho-Business/sigma-os`)
+# SIGMA-OS - Sovereign Infrastructure for Governed Mesh Agents (`Nacho-Business/sigma-os`)
 
-> Sovereign Household AI Fleet + Code-Enforced Governance Seed (v2026.12).
+> Sovereign Infrastructure for Governed Mesh Agents (v2026.12).
 > Pure Python stdlib / POSIX / C99 organs designed to run cold with zero network calls and zero secrets, and to plug directly under chat-hub / AOS / UCF setups.
 
 ## Primary Entry Points
