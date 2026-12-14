@@ -1,0 +1,20 @@
+{
+  "schema": "release_gate_ignore.v1",
+  "note": "Explicit legacy v2 boot/test fixture baseline entries preserved for kintsugi_selftest and v2 organ compatibility.",
+  "allow": [
+    {"rule": "PRIVATE_IP", "path": "fleet/providers.yaml"},
+    {"rule": "PERSONAL_PATH", "path": "boot/seeds/scripts/README.md"},
+    {"rule": "PERSONAL_PATH", "path": "boot/seeds/sigma/user-data"},
+    {"rule": "PERSONAL_PATH", "path": "boot/seeds/sigma/user-data.pinned"},
+    {"rule": "PRIVATE_IP", "path": "organs/consent-gated-join/fleet_enroll.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/consent-gated-join/test_fleet_enroll.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/consent-gated-join/test_mag_introduce.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/cost-priced/route1_cost.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/cost-priced/test_fleet_cost_ledger.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/cost-priced/test_route1_cost.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/dispatch-exactly-once/route1_queue.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/fleet-visible/test_fleet_heartbeat_collect.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/fleet-visible/test_sigma_fleet_door.py"},
+    {"rule": "PRIVATE_IP", "path": "organs/thermal-decay-guard/test_thermal_guard.py"}
+  ]
+}
