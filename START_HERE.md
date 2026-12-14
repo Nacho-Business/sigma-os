@@ -48,5 +48,8 @@ Full guide: [interop/AOS_INTEROP.md](interop/AOS_INTEROP.md).
 git clone https://github.com/Nacho-Business/sigma-os.git && cd sigma-os
 python -m pytest organs -q
 python verify_seed.py
+# Optional Codex CLI gated branch + PR auto-updater (runs in isolated worktree):
+python boot/codex_auto_update.py --repo . --status
+python boot/codex_auto_update.py --repo . --task "Audit docs" --dry-run
 ```
 Then read [boot/README.md](boot/README.md) and [fleet/README.md](fleet/README.md) to enroll reclaimed hardware with explicit consent (`organs/consent-gated-join/`).

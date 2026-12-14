@@ -28,7 +28,9 @@
 - `organs/immune-monitored/`: `immune_shell.py` - tri-state organ monitor (`healthy` / `paused` / `unhealthy` / `degraded`).
 - `organs/aos-bridge/`: `profile_drift_lint.py` (canonical multi-bot rule linter) + `public_release_gate.py` (secrets, personal paths, private-lane terms, `llms.txt`, license consistency).
 - `organs/babelfish-protocol/`: `babelfish.py` (`mint`, `decode`, `extract-grow`, `verify`, `selftest`) - optical PNG card + `sigma_babelfish_v1` `tEXt` + `sigma_grow_py_v1` `zTXt` bootstrap quine.
+- `AGENTS.md`: Mandatory repo rules for coding agents (branch-only edits, pure stdlib, `<=350` lines, release gate).
 - `boot/mag_grow.py`: Hermes-style `--probe` / `--init-spec` / `--dry-run` / `--apply` / `--doctor` idempotent machine builder.
+- `boot/codex_auto_update.py`: Worktree-isolated Codex CLI (`codex exec`) auto-updater with full `verify_seed.py` gate + optional PR creation.
 
 ## Verification Commands
 - `python verify_seed.py` - verifies `SEED_MANIFEST.sha256`, `babelfish.png` Merkle root, `public_release_gate.py`, and `pytest organs -q`.

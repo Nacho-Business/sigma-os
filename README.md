@@ -65,7 +65,8 @@ python verify_seed.py
 | `organs/babelfish-protocol/` | Optical LLM card (`babelfish.png`) + embedded `sigma_babelfish_v1` PNG chunk & Merkle multiproof verifier (`babelfish.py`). |
 
 ### Substrate Directories
-- `boot/` - Kintsugi machine-absorption ISO pipeline + zero-dependency Python `sigma_spore_capsule.py`.
+- `AGENTS.md` - repository laws for Codex CLI, Claude, OpenCode, and Gemini agents.
+- `boot/` - Kintsugi machine-absorption ISO pipeline, `boot/mag_grow.py` (Hermes-style probe/dry-run/apply/doctor), `boot/codex_auto_update.py` (worktree-isolated Codex branch + PR auto-updater), and zero-dependency `sigma_spore_capsule.py`.
 - `fleet/` - Capability-routed provider matrix, node envelopes, and allowlists.
 - `kernel/` - Native C99 organs (`bare_gguf_loader.c`, `bare_ractor_runner.c`, `mmap_estate_arena.c`, `sovereign_rib_kernel.c`).
 - `interop/` - Practical bridge guide and canonical rules/blocklist examples for AOS and UCF users.
