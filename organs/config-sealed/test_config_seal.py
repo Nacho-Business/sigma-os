@@ -39,10 +39,10 @@ def test_detects_modified_missing_and_unsealed(tmp_path: Path) -> None:
     b.unlink()
     (cfg / "c.yml").write_text("z: 3\n", encoding="utf-8")
 
-    res = verify_seal(cfg, seal)
+    res = verify_seal(cfg, seal, expected_files=["required.json"])
     assert res["exit_code"] == 1
     assert res["modified"] == ["a.json"]
-    assert res["missing"] == ["b.yaml"]
+    assert res["missing"] == ["b.yaml", "required.json"]
     assert res["unsealed"] == ["c.yml"]
 
 

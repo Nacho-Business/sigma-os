@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""public_release_gate.py - executable pre-publish gate for open agent repos.
+"""public_release_gate.py - defense-in-depth pre-publish gate for open agent repos.
 
-Checks:
-  1. Live secret / token / .env shapes
-  2. Personal home paths & optional private-lane blocklist terms (e.g. GlobeDesk / IRS)
-  3. Documentation consistency: llms.txt presence and LICENSE vs README contradiction
-  4. Optional Review CLEAR receipt bound to an exact commit hash
+Notice: static pattern scanning is defense-in-depth, not a complete security
+boundary. Exceptions require explicit rule scope and reason:
+  `# release-gate: allow[RULE_NAME] reason=why`
 """
 from __future__ import annotations
 
@@ -14,7 +12,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable
 
 SECRET_PATTERNS = (
     ("PEM_KEY", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
@@ -24,6 +22,7 @@ SECRET_PATTERNS = (
     ("SLACK_TOKEN", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
     ("BEARER_ASSIGN", re.compile(r"""(?i)\b(?:api_key|secret_key|github_token|access_token)\s*=\s*['"][A-Za-z0-9_./+=-]{20,}['"]""")),
 )
+ALLOW_RULE_RE = re.compile(r"release-gate:\s*allow\[([A-Z0-9_]+)\]\s+reason=(\S+)")
 PERSONAL_PATH_RE = re.compile(r"""(?:[A-Za-z]:\\Users\\|/home/)[A-Za-z0-9._-]+""")
 GENERIC_HOME_PREFIXES = ("/home/sigma", "/home/ubuntu", "/home/user")
 TAILSCALE_CGRID_RE = re.compile(r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b")
@@ -46,11 +45,20 @@ def _load_ignores(ignore_path: Path | None) -> set[tuple[str, str]]:
     if ignore_path is None or not ignore_path.is_file():
         return set()
     data = json.loads(ignore_path.read_text(encoding="utf-8"))
-    out: set[tuple[str, str]] = set()
-    for row in data.get("allow", []):
-        if isinstance(row, dict) and row.get("rule") and row.get("path"):
-            out.add((str(row["rule"]), str(row["path"])))
-    return out
+    return {(str(r["rule"]), str(r["path"])) for r in data.get("allow", []) if isinstance(r, dict) and r.get("rule") and r.get("path")}
+
+
+def _line_allowed_rules(line: str) -> set[str]:
+    return {m.group(1) for m in ALLOW_RULE_RE.finditer(line)}
+
+
+def load_blocklist_file(blocklist_path: Path | None) -> tuple[list[str], str | None]:
+    if blocklist_path is None or not blocklist_path.is_file():
+        return [], "missing blocklist file"
+    terms = [ln.strip() for ln in blocklist_path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    if not terms:
+        return [], "blocklist file contains zero active terms"
+    return terms, None
 
 
 def run_release_gate(
@@ -58,17 +66,27 @@ def run_release_gate(
     *,
     private_terms: Iterable[str] = (),
     require_llms: bool = True,
+    require_blocklist: bool = False,
+    blocklist_error: str | None = None,
+    blocklist_path: Path | None = None,
     review_receipt_path: Path | None = None,
     expected_commit: str | None = None,
     ignore_file: Path | None = None,
 ) -> dict[str, Any]:
-    """Run all release-safety checks against repo_root and return structured report."""
+    """Run defense-in-depth release-safety checks against repo_root."""
     findings: list[dict[str, str]] = []
     terms = [t.strip() for t in private_terms if t.strip()]
+    if require_blocklist and (blocklist_error or not terms):
+        findings.append({"rule": "MISSING_BLOCKLIST", "path": "blocklist", "detail": blocklist_error or "private-term blocklist is empty"})
+        return {"status": "fail", "exit_code": 2, "finding_count": len(findings), "findings": findings}
+
     resolved_ignore = ignore_file if ignore_file is not None else (repo_root / ".release_gate_ignore.json")
     ignored = _load_ignores(resolved_ignore)
+    resolved_bl = blocklist_path.resolve() if blocklist_path is not None else None
 
     for path in _iter_repo_files(repo_root):
+        if resolved_bl is not None and path.resolve() == resolved_bl:
+            continue
         rel = path.relative_to(repo_root).as_posix()
         if path.name == ".env" or (path.name.startswith(".env.") and path.name != ".env.example"):
             findings.append({"rule": "DOTENV_FILE", "path": rel, "detail": "live .env file in repo"})
@@ -77,45 +95,35 @@ def run_release_gate(
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for idx, line in enumerate(text.splitlines(), 1):
-            if "release-gate: allow" in line:
-                continue
+            line_allows = _line_allowed_rules(line)
             for rule, rx in SECRET_PATTERNS:
-                if rx.search(line) and (rule, rel) not in ignored:
+                if rule not in line_allows and (rule, rel) not in ignored and rx.search(line):
                     findings.append({"rule": rule, "path": rel, "detail": f"line {idx}: matched {rule}"})
-            for pm in PERSONAL_PATH_RE.finditer(line):
-                if pm.group(0).lower() in GENERIC_HOME_PREFIXES:
-                    continue
-                if ("PERSONAL_PATH", rel) not in ignored:
-                    findings.append({"rule": "PERSONAL_PATH", "path": rel, "detail": f"line {idx}: hardcoded home path"})
-            for ipm in TAILSCALE_CGRID_RE.finditer(line):
-                ip = ipm.group(0)
-                if ip.startswith("100.64.0."):
-                    continue  # RFC 6598 documentation/example range
-                if ("PRIVATE_IP", rel) not in ignored:
-                    findings.append({"rule": "PRIVATE_IP", "path": rel, "detail": f"line {idx}: tailscale IPv4"})
-            low = line.lower()
-            for term in terms:
-                if term.lower() in low and ("PRIVATE_TERM", rel) not in ignored:
-                    findings.append({"rule": "PRIVATE_TERM", "path": rel, "detail": f"line {idx}: matched {term}"})
+            if "PERSONAL_PATH" not in line_allows and ("PERSONAL_PATH", rel) not in ignored:
+                for pm in PERSONAL_PATH_RE.finditer(line):
+                    if pm.group(0).lower() not in GENERIC_HOME_PREFIXES:
+                        findings.append({"rule": "PERSONAL_PATH", "path": rel, "detail": f"line {idx}: hardcoded home path"})
+                        break
+            if "PRIVATE_IP" not in line_allows and ("PRIVATE_IP", rel) not in ignored:
+                for ipm in TAILSCALE_CGRID_RE.finditer(line):
+                    if not ipm.group(0).startswith("100.64.0."):
+                        findings.append({"rule": "PRIVATE_IP", "path": rel, "detail": f"line {idx}: tailscale IPv4"})
+                        break
+            if "PRIVATE_TERM" not in line_allows and ("PRIVATE_TERM", rel) not in ignored:
+                low = line.lower()
+                for term in terms:
+                    if term.lower() in low:
+                        findings.append({"rule": "PRIVATE_TERM", "path": rel, "detail": f"line {idx}: matched {term}"})
 
-    # Docs & license consistency
     if require_llms:
         llms = repo_root / "llms.txt"
         if not llms.is_file() or not llms.read_text(encoding="utf-8", errors="replace").strip():
             findings.append({"rule": "MISSING_LLMS_TXT", "path": "llms.txt", "detail": "missing or empty llms.txt"})
 
     has_license = (repo_root / "LICENSE").is_file() or (repo_root / "LICENSE.md").is_file()
-    readme = repo_root / "README.md"
-    if not readme.is_file() and (repo_root / "readme.md").is_file():
-        readme = repo_root / "readme.md"
-    if has_license and readme.is_file():
-        rtxt = readme.read_text(encoding="utf-8", errors="replace")
-        if NO_LICENSE_RE.search(rtxt):
-            findings.append({
-                "rule": "LICENSE_CONTRADICTION",
-                "path": readme.name,
-                "detail": "README claims no license selected while LICENSE file exists",
-            })
+    readme = repo_root / "README.md" if (repo_root / "README.md").is_file() else repo_root / "readme.md"
+    if has_license and readme.is_file() and NO_LICENSE_RE.search(readme.read_text(encoding="utf-8", errors="replace")):
+        findings.append({"rule": "LICENSE_CONTRADICTION", "path": readme.name, "detail": "README claims no license selected while LICENSE exists"})
 
     if review_receipt_path is not None:
         if not review_receipt_path.is_file():
@@ -127,18 +135,14 @@ def run_release_gate(
             if expected_commit and str(rec.get("commit", "")) != expected_commit:
                 findings.append({"rule": "REVIEW_COMMIT_MISMATCH", "path": review_receipt_path.name, "detail": "commit hash mismatch"})
 
-    return {
-        "status": "fail" if findings else "pass",
-        "exit_code": 1 if findings else 0,
-        "finding_count": len(findings),
-        "findings": findings,
-    }
+    return {"status": "fail" if findings else "pass", "exit_code": 1 if findings else 0, "finding_count": len(findings), "findings": findings}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="public-release-gate", description="Executable pre-publish safety gate.")
     ap.add_argument("--root", type=Path, default=Path("."))
     ap.add_argument("--blocklist-file", type=Path, help="File of private-lane terms (one per line).")
+    ap.add_argument("--require-blocklist", action="store_true", help="Fail closed (exit 2) if blocklist is missing or empty.")
     ap.add_argument("--no-require-llms", action="store_true")
     ap.add_argument("--review-receipt", type=Path)
     ap.add_argument("--expected-commit", default="")
@@ -146,18 +150,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", dest="as_json")
     args = ap.parse_args(argv)
 
-    terms: list[str] = []
-    if args.blocklist_file and args.blocklist_file.is_file():
-        terms = [
-            ln.strip()
-            for ln in args.blocklist_file.read_text(encoding="utf-8").splitlines()
-            if ln.strip() and not ln.strip().startswith("#")
-        ]
-
+    terms, err = load_blocklist_file(args.blocklist_file.resolve() if args.blocklist_file else None)
+    if args.blocklist_file is None and not args.require_blocklist:
+        err = None
     res = run_release_gate(
         args.root.resolve(),
         private_terms=terms,
         require_llms=not args.no_require_llms,
+        require_blocklist=args.require_blocklist,
+        blocklist_error=err,
+        blocklist_path=args.blocklist_file.resolve() if args.blocklist_file else None,
         review_receipt_path=args.review_receipt.resolve() if args.review_receipt else None,
         expected_commit=args.expected_commit or None,
         ignore_file=args.ignore_file.resolve() if args.ignore_file else None,

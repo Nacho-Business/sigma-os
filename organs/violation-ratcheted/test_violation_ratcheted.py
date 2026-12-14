@@ -24,7 +24,7 @@ def test_ratchet_freezes_legacy_and_blocks_new_violation(tmp_path: Path) -> None
     assert cmd_check(repo, baseline)["exit_code"] == 0
 
     # New violation in another file fails immediately.
-    (repo / "fresh.py").write_text('p = "/home/alice/secret"\n', encoding="utf-8")  # release-gate: allow
+    (repo / "fresh.py").write_text('p = "/home/alice/secret"\n', encoding="utf-8")  # release-gate: allow[PERSONAL_PATH] reason=synthetic-unit-test-fixture
     res = cmd_check(repo, baseline)
     assert res["exit_code"] == 1
     assert res["new"] == 1

@@ -4,26 +4,28 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from quota_pacer import FailureQuarantine, evaluate_quota, pick_model
+from quota_pacer import AlarmLedger, FailureQuarantine, evaluate_quota, pick_model
 
 
-def test_deduped_alarms_and_tripwire_vs_hard_stop() -> None:
-    seen: set[tuple[str, str, int]] = set()
-    r1 = evaluate_quota("acct-a", {"5h": 82.0, "weekly": 40.0}, cap_enforce=False, seen_alarms=seen)
+def test_deduped_alarms_persistence_and_tripwire_vs_hard_stop(tmp_path: Path) -> None:
+    ledger = AlarmLedger(tmp_path / "alarms.json")
+    r1 = evaluate_quota("acct-a", {"5h": 82.0, "weekly": 40.0}, cap_enforce=False, alarm_ledger=ledger)
     assert r1["allow"] is True and r1["cap_tripped"] is False
+    assert r1["enforcement_mode"] == "advisory_tripwire"
     assert [a["threshold_pct"] for a in r1["new_alarms"]] == [50, 80]
 
-    # Re-polling below 95% emits zero duplicate alarms.
-    r2 = evaluate_quota("acct-a", {"5h": 89.0, "weekly": 49.0}, cap_enforce=False, seen_alarms=seen)
+    # Fresh AlarmLedger reload preserves deduplication across process restarts.
+    reloaded = AlarmLedger(tmp_path / "alarms.json")
+    r2 = evaluate_quota("acct-a", {"5h": 89.0, "weekly": 49.0}, cap_enforce=False, alarm_ledger=reloaded)
     assert r2["new_alarms"] == []
 
     # Crossing 100%: tripwire by default (allow=True), hard block only when cap_enforce=True.
-    soft = evaluate_quota("acct-a", {"5h": 100.0}, cap_enforce=False, seen_alarms=seen)
+    soft = evaluate_quota("acct-a", {"5h": 100.0}, cap_enforce=False, alarm_ledger=reloaded)
     assert soft["allow"] is True and soft["cap_tripped"] is True
     assert [a["threshold_pct"] for a in soft["new_alarms"]] == [95]
 
-    hard = evaluate_quota("acct-a", {"5h": 100.0}, cap_enforce=True, seen_alarms=seen)
-    assert hard["allow"] is False and hard["cap_tripped"] is True
+    hard = evaluate_quota("acct-a", {"5h": 100.0}, cap_enforce=True, alarm_ledger=reloaded)
+    assert hard["allow"] is False and hard["cap_tripped"] is True and hard["enforcement_mode"] == "hard_cap"
 
 
 def test_quarantine_ttl_and_free_first_router(tmp_path: Path) -> None:

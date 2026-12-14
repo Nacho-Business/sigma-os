@@ -66,8 +66,9 @@ def verify_seal(
     exts: Sequence[str] = DEFAULT_EXTS,
     *,
     recursive: bool = False,
+    expected_files: Sequence[str] = (),
 ) -> dict[str, object]:
-    """Verify target_dir against seal_path and return structured status."""
+    """Verify target_dir against seal_path and optional expected_files inventory."""
     if not seal_path.is_file():
         return {
             "status": "error",
@@ -76,7 +77,7 @@ def verify_seal(
             "sealed": 0,
             "live": 0,
             "modified": [],
-            "missing": [],
+            "missing": list(expected_files),
             "unsealed": [],
         }
     try:
@@ -92,13 +93,13 @@ def verify_seal(
             "sealed": 0,
             "live": 0,
             "modified": [],
-            "missing": [],
+            "missing": list(expected_files),
             "unsealed": [],
         }
 
     live = build_register(target_dir, exts, seal_path, recursive=recursive)
     modified = sorted(k for k, h in live.items() if k in sealed and sealed[k] != h)
-    missing = sorted(k for k in sealed if k not in live)
+    missing = sorted((set(sealed) | set(expected_files)) - set(live))
     unsealed = sorted(k for k in live if k not in sealed)
     drifted = bool(modified or missing or unsealed)
     return {
@@ -155,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seal-file", type=Path, default=None, help="Override seal JSON path.")
     ap.add_argument("--exts", nargs="+", default=list(DEFAULT_EXTS), help="File extensions to include.")
     ap.add_argument("--recursive", action="store_true", help="Include subdirectories.")
+    ap.add_argument("--expected-file", action="append", default=[], help="Expected relative file path that must exist.")
     ap.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("verify", help="Verify files against the seal.")
@@ -167,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     seal_path = (args.seal_file or (target_dir / ".config_seal.json")).resolve()
 
     if args.cmd == "verify":
-        res = verify_seal(target_dir, seal_path, args.exts, recursive=args.recursive)
+        res = verify_seal(target_dir, seal_path, args.exts, recursive=args.recursive, expected_files=args.expected_file)
         if args.as_json:
             print(json.dumps(res, indent=2))
         else:

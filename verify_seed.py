@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""verify_seed.py - verify integrity manifest, release safety gate, and organ tests."""
+"""verify_seed.py - verify integrity manifest, release safety gate, and organ tests.
+
+Trust boundary note: SEED_MANIFEST.sha256, babelfish.png tEXt/zTXt hashes, and
+Merkle roots verify structural correspondence and corruption detection against
+the repository tree. They are NOT cryptographic signatures and do not establish
+publisher identity on their own; verify git commits/hashes independently and
+review source before executing extracted bootstrap payloads.
+"""
 from __future__ import annotations
 
 import argparse
@@ -67,11 +74,20 @@ def run_gate(root: Path = ROOT) -> tuple[bool, str]:
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    res = mod.run_release_gate(root, require_llms=True)
+    bl_path = root / "interop/examples/aos_private_blocklist.txt"
+    terms, err = mod.load_blocklist_file(bl_path)
+    res = mod.run_release_gate(
+        root,
+        private_terms=terms,
+        require_llms=True,
+        require_blocklist=True,
+        blocklist_error=err,
+        blocklist_path=bl_path,
+    )
     if res["exit_code"] != 0:
         sample = "; ".join(f"{f['rule']}:{f['path']}" for f in res["findings"][:5])
         return False, f"{res['finding_count']} findings ({sample})"
-    return True, "0 secrets, 0 personal paths, 0 license contradictions"
+    return True, "0 secrets, 0 personal paths, 0 private terms, 0 license contradictions"
 
 
 def run_babelfish(root: Path = ROOT) -> tuple[bool, str]:

@@ -5,9 +5,26 @@ from __future__ import annotations
 import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+DEFAULT_ALLOWED_PROBE_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _validate_probe_url(url: str, allowed_hosts: Iterable[str]) -> str | None:
+    """Validate http/https URL against explicit host allowlist before probing."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme.lower() not in ("http", "https"):
+        return f"prohibited probe destination: unsupported scheme {parsed.scheme!r}"
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        return "prohibited probe destination: missing hostname"
+    allowed = {h.strip().lower() for h in allowed_hosts if h.strip()}
+    if host not in allowed:
+        return f"prohibited probe destination: host {host!r} not in allowlist"
+    return None
 
 
 def check_organ(
@@ -15,6 +32,7 @@ def check_organ(
     *,
     now: float | None = None,
     http_get: Callable[[str], int] | None = None,
+    allowed_hosts: Iterable[str] = DEFAULT_ALLOWED_PROBE_HOSTS,
 ) -> dict[str, Any]:
     """Evaluate one organ spec and return {name, status, detail}."""
     name = str(spec.get("name", "<unnamed>"))
@@ -55,6 +73,9 @@ def check_organ(
 
     if kind == "http":
         url = str(spec.get("url", ""))
+        err = _validate_probe_url(url, allowed_hosts)
+        if err is not None:
+            return {"name": name, "status": "degraded", "detail": err}
         try:
             if http_get is not None:
                 code = int(http_get(url))
@@ -77,9 +98,10 @@ def check_fleet(
     *,
     now: float | None = None,
     http_get: Callable[[str], int] | None = None,
+    allowed_hosts: Iterable[str] = DEFAULT_ALLOWED_PROBE_HOSTS,
 ) -> dict[str, Any]:
     """Check all configured organs and summarize healthy/paused/unhealthy/degraded."""
-    results = [check_organ(s, now=now, http_get=http_get) for s in specs]
+    results = [check_organ(s, now=now, http_get=http_get, allowed_hosts=allowed_hosts) for s in specs]
     counts = {"healthy": 0, "paused": 0, "unhealthy": 0, "degraded": 0}
     for row in results:
         st = row["status"]

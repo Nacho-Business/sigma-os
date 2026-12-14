@@ -22,13 +22,14 @@ def test_duplicate_threshold_and_scoped_kill_class() -> None:
     classes = {f["class"] for f in findings}
     assert classes == {"DUPLICATE_DAEMON", "ORPHAN_LONG_CPU"}
 
-    # Only DUPLICATE_DAEMON targeted -> ORPHAN_LONG_CPU remains passive would_kill.
+    # Only DUPLICATE_DAEMON targeted -> ORPHAN_LONG_CPU remains passive observe_only.
     plan = decide_actions(findings, kill_classes=["DUPLICATE_DAEMON"])
-    assert plan["verdict"] == "enforce"
+    assert plan["mode"] == "advisory_plan" and plan["executes_kill"] is False
+    assert plan["verdict"] == "enforce_recommended"
     assert plan["alert_needed"] is True
-    assert [k["class"] for k in plan["kill"]] == ["DUPLICATE_DAEMON"]
-    assert plan["kill"][0]["pids"] == [20, 30]
-    assert [w["class"] for w in plan["would_kill"]] == ["ORPHAN_LONG_CPU"]
+    assert [k["class"] for k in plan["recommended_terminations"]] == ["DUPLICATE_DAEMON"]
+    assert plan["recommended_terminations"][0]["pids"] == [20, 30]
+    assert [w["class"] for w in plan["observe_only"]] == ["ORPHAN_LONG_CPU"]
 
     # Report-only mode triggers zero alert spam.
     obs = decide_actions(findings, kill_classes=[])

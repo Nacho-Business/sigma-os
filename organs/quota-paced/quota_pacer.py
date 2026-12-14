@@ -15,15 +15,41 @@ from typing import Any, Mapping, Sequence
 THRESHOLDS = (50, 80, 95)
 
 
+class AlarmLedger:
+    """JSON-backed durable persistence adapter for deduplicated quota alarms."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def load_seen(self) -> set[tuple[str, str, int]]:
+        if not self.path.is_file():
+            return set()
+        try:
+            rows = json.loads(self.path.read_text(encoding="utf-8"))
+            return {(str(r[0]), str(r[1]), int(r[2])) for r in rows if isinstance(r, list) and len(r) == 3}
+        except (OSError, ValueError, json.JSONDecodeError):
+            return set()
+
+    def save_seen(self, seen: set[tuple[str, str, int]]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = [[a, w, int(t)] for a, w, t in sorted(seen)]
+        self.path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
 def evaluate_quota(
     account: str,
     windows: Mapping[str, float],
     *,
     cap_enforce: bool = False,
     seen_alarms: set[tuple[str, str, int]] | None = None,
+    alarm_ledger: AlarmLedger | None = None,
 ) -> dict[str, Any]:
-    """Evaluate window utilizations (0..100+ pct) and emit deduped alarms."""
-    seen = seen_alarms if seen_alarms is not None else set()
+    """Evaluate window utilizations (0..100+ pct) and emit deduped alarms.
+
+    With cap_enforce=False (default), returns advisory allow=True (tripwire only).
+    Pass seen_alarms or a durable AlarmLedger to persist deduplication across restarts.
+    """
+    seen = alarm_ledger.load_seen() if alarm_ledger is not None else (seen_alarms if seen_alarms is not None else set())
     new_alarms: list[dict[str, Any]] = []
     tripped = False
     hard_blocked = False
@@ -45,8 +71,11 @@ def evaluate_quota(
                         "threshold_pct": thresh,
                         "actual_pct": round(pct, 2),
                     })
+    if alarm_ledger is not None and new_alarms:
+        alarm_ledger.save_seen(seen)
     return {
         "account": account,
+        "enforcement_mode": "hard_cap" if cap_enforce else "advisory_tripwire",
         "allow": not hard_blocked,
         "cap_tripped": tripped,
         "cap_enforce": cap_enforce,

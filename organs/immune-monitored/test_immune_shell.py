@@ -45,3 +45,22 @@ def test_fleet_ok_when_only_healthy_and_paused(tmp_path: Path) -> None:
     assert r["status"] == "paused"
     fleet = check_fleet([{"name": "opt_organ", "kind": "http", "url": "http://127.0.0.1:1/", "pause_file": str(pause)}])
     assert fleet["ok"] is True
+
+
+def test_http_probe_rejects_disallowed_schemes_hosts_and_metadata_ip() -> None:
+    called: list[str] = []
+
+    def _never(url: str) -> int:
+        called.append(url)
+        return 200
+
+    for bad_url in (
+        "file:///etc/passwd",
+        "http://169.254.169.254/latest/meta-data/",
+        "https://example.com/status",
+        "not-a-url",
+    ):
+        res = check_organ({"name": "bad_http", "kind": "http", "url": bad_url}, http_get=_never)
+        assert res["status"] == "degraded"
+        assert "prohibited probe destination" in res["detail"]
+    assert called == []

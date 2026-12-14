@@ -68,26 +68,33 @@ def decide_actions(
     *,
     kill_classes: Iterable[str] = (),
 ) -> dict[str, object]:
-    """Partition findings into active `kill` vs silent report-only `would_kill`."""
+    """Classify findings into recommended termination targets vs observe-only items.
+
+    Detection and classification only: this module never terminates OS processes itself.
+    """
     scoped = {c.strip().upper() for c in kill_classes if c.strip()}
-    active_kills: list[dict[str, object]] = []
-    would_kill: list[dict[str, object]] = []
+    recommended: list[dict[str, object]] = []
+    observe_only: list[dict[str, object]] = []
 
     for item in findings:
         cls = str(item.get("class", "")).upper()
         entry = dict(item)
         if cls in scoped:
-            active_kills.append(entry)
+            recommended.append(entry)
         else:
-            would_kill.append(entry)
+            observe_only.append(entry)
 
-    verdict = "enforce" if active_kills else ("observe" if would_kill else "clean")
+    verdict = "enforce_recommended" if recommended else ("observe" if observe_only else "clean")
     return {
+        "mode": "advisory_plan",
+        "executes_kill": False,
         "verdict": verdict,
         "kill_classes": sorted(scoped),
-        "kill": active_kills,
-        "would_kill": would_kill,
-        "alert_needed": bool(active_kills),
+        "recommended_terminations": recommended,
+        "observe_only": observe_only,
+        "kill": recommended,
+        "would_kill": observe_only,
+        "alert_needed": bool(recommended),
     }
 
 
