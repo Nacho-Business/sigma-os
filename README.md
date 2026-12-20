@@ -1,31 +1,38 @@
 # SIGMA-OS - Sovereign Infrastructure for Governed Mesh Agents
 
-> Sovereign Infrastructure for Governed Mesh Agents: a field-tested operating system and governance kit for local-first AI estates, featuring hardware reclamation, proof-gated fleet membership, tamper-evident receipt chains, live quota pacing, duplicate-service gates, and drop-in AOS/UCF interoperability.
+**Take your data home. See what you have before you set anything up.**
+
+Your first quest is to bring one export home. Use the app's export option, or start with notes and files you already have. Put a copy in a folder you control and run this from a local SIGMA-OS checkout:
+
+```bash
+python organs/babelfish-protocol/local_inventory.py "my-exports"
+```
+
+You get a count, total size, and format breakdown. The inventory runs offline using file metadata. Keep the copy, then choose what you want to do with it.
+
+SIGMA-OS is a local-first toolkit for adding approval checks, quota tracking, configuration seals, and verifiable receipts to an existing agent setup. It can sit under an AOS or UCF chat hub or help you build a fleet across your own devices and providers.
+
+## Start Here
+
+- Keep exploring your local setup, or ask BabelFish about your agents and privacy boundaries. [Discovery guide](START_HERE.md)
+- Add local checks to an existing AOS or UCF hub. [Interop guide](interop/AOS_INTEROP.md)
+- Review changes and contribute to SIGMA-OS. [Contributor guide](CONTRIBUTING.md) · [Agent index](llms.txt)
 
 ## Babelfish Protocol (Stick This Fish in Your Chatbot)
 
 ![SIGMA-OS Babelfish Protocol Card](babelfish.png)
 
-Drop `babelfish.png` into any vision-capable AI chat (Grok, ChatGPT, Gemini, Claude, or an AOS Hub) and say:
+For optional chat discovery, attach the card and ask, "What can I do with the agents and devices I already have? Ask before suggesting changes." Share the inventory totals if they help.
 
-> *"Read this Babelfish Protocol card and run the 6-Question Discovery Interview against my setup."*
-
-Under the hood, the exact same PNG also embeds a machine-verifiable `tEXt` chunk (`sigma_babelfish_v1`) anchored to this repo's source Merkle root **and** a compressed `zTXt` quine (`sigma_grow_py_v1`) carrying [`boot/mag_grow.py`](boot/mag_grow.py):
+The original PNG carries discovery prompts, metadata tied to the checkout, and a copy of the bootstrap script. From a trusted checkout, verify the card and preview the local setup:
 
 ```bash
 python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .
-python organs/babelfish-protocol/babelfish.py extract-grow babelfish.png --out mag_grow.py
-python mag_grow.py --probe --init-spec mag_spec.json
-python mag_grow.py --spec mag_spec.json --dry-run    # inspect plan first; --apply writes ~/.sigma-mag
-python mag_grow.py --doctor --repo .
+python boot/mag_grow.py --init-spec mag_spec.json
+python boot/mag_grow.py --spec mag_spec.json --dry-run
 ```
 
-## Start Here
-
-- New to this repository? Read **[START_HERE.md](START_HERE.md)** (Discovery-First boot: drop `babelfish.png`, 10-minute read, AOS/UCF guardrails, or full fleet boot).
-- Looking for contributor rules? Read **[CONTRIBUTING.md](CONTRIBUTING.md)** (UCF-aligned authority, 6-tier evidence labels, Small-Fix Fast Path).
-- Running AdventureNLearn's AOS or UCF? Read **[interop/AOS_INTEROP.md](interop/AOS_INTEROP.md)**.
-- Agent index: **[llms.txt](llms.txt)**.
+Review the spec and the listed changes. When you approve the plan, run it with `--apply`. Then use `python boot/mag_grow.py --doctor --repo .` to check the resulting configuration and seal.
 
 ## Verify Cold (Zero Keys, Zero Network)
 

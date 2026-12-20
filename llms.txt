@@ -7,6 +7,7 @@
 - [babelfish.png](babelfish.png): Optical + PNG-chunk Babelfish Protocol carrier ("stick this image of a fish in your chat bot").
 - [README.md](README.md): Overview, install, 15-organ map, C99 kernel & Kintsugi quickstart.
 - [START_HERE.md](START_HERE.md): Discovery-First onboarding and Doors (-1 / 0 / 1 / 2).
+- `organs/babelfish-protocol/local_inventory.py`: metadata-only inventory of a chosen local export directory. Start the first onboarding quest here, then offer discovery.
 - [CONTRIBUTING.md](CONTRIBUTING.md): UCF-aligned authority contract, 6 evidence labels, Small-Fix Fast Path.
 - [CONSTITUTION.md](CONSTITUTION.md): Seven constitutional articles (Consent, Proof, Retention, Size, Honesty, Verifier, Boundary).
 - [LAWS.md](LAWS.md) & [RECEIPTS.md](RECEIPTS.md): Operational invariants and receipted baselines.

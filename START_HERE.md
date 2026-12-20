@@ -1,5 +1,17 @@
 # START HERE - SIGMA-OS (Sovereign Infrastructure for Governed Mesh Agents)
 
+## First quest - Bring one export home
+
+Save a copy of one export in a local folder you control. Use the provider's export controls or choose files you already own. From a SIGMA-OS checkout:
+
+```bash
+python organs/babelfish-protocol/local_inventory.py "my-exports"
+```
+
+The round closes when the inventory finds a recognized export or document format. You get the count, size, and formats from filesystem metadata. An empty folder keeps the quest open. A ZIP counts as one archive. Use `--json` if you want to keep a structured summary with your copy.
+
+Choose your next move after seeing the result. Keep the export offline, bring home another one, or map the agents you want to use. The inventory runs with standard-library Python and needs only the directory you choose.
+
 This Sovereign Infrastructure for Governed Mesh Agents seed is designed for two kinds of builders:
 
 1. People running a **chat-hub / specialist-bot system** (such as AdventureNLearn's AOS or UCF setups) who want deterministic, code-enforced guardrails without giving up their hub-and-spoke workflow or `YES` approval model.
@@ -25,7 +37,8 @@ Download **[babelfish.png](babelfish.png)** and attach it to any vision-capable 
 If you have Python locally, verify and grow directly from the fish PNG (`zTXt` quine -> [`boot/mag_grow.py`](boot/mag_grow.py)):
 - `python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .`
 - `python organs/babelfish-protocol/babelfish.py extract-grow babelfish.png --out mag_grow.py`
-- `python mag_grow.py --probe --init-spec mag_spec.json && python mag_grow.py --spec mag_spec.json --dry-run` (pass `--apply` after reviewing, then `--doctor`)
+- `python mag_grow.py --init-spec mag_spec.json` probes the host and writes the starter spec.
+- `python mag_grow.py --spec mag_spec.json --dry-run` previews the changes. Pass `--apply` once you approve the plan, then run `python mag_grow.py --doctor --repo .`.
 
 ### Door 0 - Ten Minutes, Install Nothing
 Read in order:
