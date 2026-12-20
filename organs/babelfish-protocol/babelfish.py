@@ -193,7 +193,10 @@ def _fallback_minimal_png() -> bytes:
 
 
 def _render_card_png(payload: dict[str, Any]) -> bytes:
-    """Render optical card via babelfish_card.py when Pillow is present, else fallback."""
+    """Use the exact optical load card, with the original renderer as fallback."""
+    optical_card = Path(__file__).resolve().with_name("load_card.png")
+    if optical_card.is_file():
+        return optical_card.read_bytes()
     try:
         from babelfish_card import render_optical_card_png
     except ImportError:
