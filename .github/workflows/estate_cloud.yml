@@ -1,0 +1,66 @@
+# THE ESTATE CLOUD STEERING LANE (v2, 2026-12-18) - a steering test like the
+# Gemini pipeline: remote cloud compute driven from the estate, receipt per
+# fire. OURS, not the ChatGPT desk's chain: dispatch is `gh workflow run`
+# from estate seats; the agent bus stays the live channel; this runner is a
+# body the estate steers. Operator order: "I want to enable our instance to
+# run cloud stuff - it's sort of a steering test much like Gemini is."
+#
+# BUDGET LAW (the Gemini treatment): private-repo Actions minutes are a
+# finite shared quota (2,000 min/mo free tier on this repo's plan).
+# - bounded jobs only: 10-minute hard cap per run (timeout-minutes below)
+# - every fire banks a receipt artifact AND an estate-side receipt in
+#   watch/inbox/ (the cloud log alone is not a receipt)
+# - routine cadence stays small; big jobs are an operator call, like the
+#   Gemini daily/weekly caps
+# v2: v1 startup_failed with zero jobs; dropped the input `type:` keys and
+# the workflow-level concurrency block to the most compatible form.
+name: estate_cloud
+on:
+  workflow_dispatch:
+    inputs:
+      cmds:
+        description: "Bounded shell lines to run on the runner"
+        required: true
+      tag:
+        description: "Steering tag (seat/why), lands in the receipt"
+        default: "steer"
+
+jobs:
+  steer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: steer
+        env:
+          CMDS: ${{ inputs.cmds }}
+        run: |
+          mkdir -p outputs
+          set -o pipefail
+          printf '%s\n' "$CMDS" | bash -e 2>&1 | tee outputs/steer_log.txt
+
+      - name: receipt
+        if: always()
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p receipt
+          {
+            echo "estate_cloud steering receipt"
+            echo "tag: $TAG"
+            echo "runner: $(uname -a)"
+            echo "nproc: $(nproc)"
+            echo "ts_utc: $(date -u +%FT%TZ)"
+            echo "run_id: ${{ github.run_id }}"
+            echo "repo: ${{ github.repository }}"
+          } > receipt/steer_receipt.txt
+
+      - name: bank
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: steer_receipt_run_${{ github.run_id }}
+          path: |
+            receipt/
+            outputs/
+          retention-days: 14
+          if-no-files-found: warn
