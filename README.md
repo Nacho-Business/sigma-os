@@ -6,23 +6,19 @@
 
 ![SIGMA-OS Babelfish Protocol Card](babelfish.png)
 
-Drop `babelfish.png` into any vision-capable AI chat (Grok, ChatGPT, Gemini, Claude, or an AOS Hub) and say:
+Attach `babelfish.png` in a vision chat, or scan its QR code to read the same versioned load request. In chat, ask:
 
-> *"Read this Babelfish Protocol card and run the 6-Question Discovery Interview against my setup."*
+> *"Open a read-only SIGMA-OS onboarding preview."*
 
-Under the hood, the exact same PNG also embeds a machine-verifiable `tEXt` chunk (`sigma_babelfish_v1`) anchored to this repo's source Merkle root **and** a compressed `zTXt` quine (`sigma_grow_py_v1`) carrying [`boot/mag_grow.py`](boot/mag_grow.py):
+The card opens the [six-step onboarding path](START_HERE.md): load, verify, discover, plan, approve, and receipt. Its QR and `sigma_load_request_v1` PNG metadata carry a preview request. The original PNG also carries the repo correspondence metadata and embedded bootstrap for the established verification and extraction CLI.
 
 ```bash
-python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .
-python organs/babelfish-protocol/babelfish.py extract-grow babelfish.png --out mag_grow.py
-python mag_grow.py --probe --init-spec mag_spec.json
-python mag_grow.py --spec mag_spec.json --dry-run    # inspect plan first; --apply writes ~/.sigma-mag
-python mag_grow.py --doctor --repo .
+python organs/babelfish-protocol/onboarding.py --image babelfish.png --repo .
 ```
 
 ## Start Here
 
-- New to this repository? Read **[START_HERE.md](START_HERE.md)** (Discovery-First boot: drop `babelfish.png`, 10-minute read, AOS/UCF guardrails, or full fleet boot).
+- New to this repository? Read **[START_HERE.md](START_HERE.md)** for the chat-only, AOS/UCF, and local seed paths.
 - Looking for contributor rules? Read **[CONTRIBUTING.md](CONTRIBUTING.md)** (UCF-aligned authority, 6-tier evidence labels, Small-Fix Fast Path).
 - Running AdventureNLearn's AOS or UCF? Read **[interop/AOS_INTEROP.md](interop/AOS_INTEROP.md)**.
 - Agent index: **[llms.txt](llms.txt)**.

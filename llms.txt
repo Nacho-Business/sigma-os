@@ -4,9 +4,9 @@
 > Pure Python stdlib / POSIX / C99 organs designed to run cold with zero network calls and zero secrets, and to plug directly under chat-hub / AOS / UCF setups.
 
 ## Primary Entry Points
-- [babelfish.png](babelfish.png): Optical + PNG-chunk Babelfish Protocol carrier ("stick this image of a fish in your chat bot").
+- [babelfish.png](babelfish.png): BabelFish optical and QR request for a read-only preview.
 - [README.md](README.md): Overview, install, 15-organ map, C99 kernel & Kintsugi quickstart.
-- [START_HERE.md](START_HERE.md): Discovery-First onboarding and Doors (-1 / 0 / 1 / 2).
+- [START_HERE.md](START_HERE.md): Load, verify, discover, plan, approve, and receipt for chat, AOS/UCF, or local seed.
 - [CONTRIBUTING.md](CONTRIBUTING.md): UCF-aligned authority contract, 6 evidence labels, Small-Fix Fast Path.
 - [CONSTITUTION.md](CONSTITUTION.md): Seven constitutional articles (Consent, Proof, Retention, Size, Honesty, Verifier, Boundary).
 - [LAWS.md](LAWS.md) & [RECEIPTS.md](RECEIPTS.md): Operational invariants and receipted baselines.
@@ -28,6 +28,7 @@
 - `organs/immune-monitored/`: `immune_shell.py` - tri-state organ monitor (`healthy` / `paused` / `unhealthy` / `degraded`).
 - `organs/aos-bridge/`: `profile_drift_lint.py` (canonical multi-bot rule linter) + `public_release_gate.py` (secrets, personal paths, private-lane terms, `llms.txt`, license consistency).
 - `organs/babelfish-protocol/`: `babelfish.py` (`mint`, `decode`, `extract-grow`, `verify`, `selftest`) - optical PNG card + `sigma_babelfish_v1` `tEXt` + `sigma_grow_py_v1` `zTXt` bootstrap quine.
+- `organs/babelfish-protocol/onboarding.py`: read-only preview from a scanned `sigma.load.v1` request or checkout-matched original PNG, or `--readback` for an observed local onboarding trace.
 - `AGENTS.md`: Mandatory repo rules for coding agents (branch-only edits, pure stdlib, `<=350` lines, release gate).
 - `boot/mag_grow.py`: Hermes-style `--probe` / `--init-spec` / `--dry-run` / `--apply` / `--doctor` idempotent machine builder.
 - `boot/codex_auto_update.py`: Worktree-isolated Codex CLI (`codex exec`) auto-updater with full `verify_seed.py` gate + optional PR creation.
