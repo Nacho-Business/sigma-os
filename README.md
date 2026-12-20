@@ -1,6 +1,16 @@
 # SIGMA-OS - Sovereign Infrastructure for Governed Mesh Agents
 
-> Sovereign Infrastructure for Governed Mesh Agents: a field-tested operating system and governance kit for local-first AI estates, featuring hardware reclamation, proof-gated fleet membership, tamper-evident receipt chains, live quota pacing, duplicate-service gates, and drop-in AOS/UCF interoperability.
+**Take your data home. See what you have before you set anything up.**
+
+Your first quest is to bring one export home. Use the app's export option, or start with notes and files you already have. Put a copy in a folder you control and run this from a local SIGMA-OS checkout:
+
+```bash
+python organs/babelfish-protocol/local_inventory.py "my-exports"
+```
+
+You get a count, total size, and format breakdown. The inventory runs offline using file metadata. Keep the copy, then choose what you want to do with it.
+
+SIGMA-OS is a local-first toolkit for adding approval checks, quota tracking, configuration seals, and verifiable receipts to an existing agent setup. It can sit under an AOS or UCF chat hub or help you build a fleet across your own devices and providers.
 
 ## Babelfish Protocol (Stick This Fish in Your Chatbot)
 
@@ -10,15 +20,20 @@ Attach `babelfish.png` in a vision chat, or scan its QR code to read the same ve
 
 > *"Open a read-only SIGMA-OS onboarding preview."*
 
-The card opens the [six-step onboarding path](START_HERE.md): load, verify, discover, plan, approve, and receipt. Its QR and `sigma_load_request_v1` PNG metadata carry a preview request. The original PNG also carries the repo correspondence metadata and embedded bootstrap for the established verification and extraction CLI.
+The card opens the [six-step onboarding path](START_HERE.md): load, verify, discover, plan, approve, and receipt. Its QR and `sigma_load_request_v1` PNG metadata carry a preview request. The original PNG also carries the repo correspondence metadata and embedded bootstrap for the established verification and extraction CLI:
 
 ```bash
 python organs/babelfish-protocol/onboarding.py --image babelfish.png --repo .
+python organs/babelfish-protocol/babelfish.py verify babelfish.png --repo .
+python boot/mag_grow.py --init-spec mag_spec.json
+python boot/mag_grow.py --spec mag_spec.json --home sigma-workspace --dry-run
 ```
+
+Review the spec, planned actions, target path, and emitted `plan_id`. When you approve the plan, pass `--apply --approved-plan <plan_id>`. Then run `python boot/mag_grow.py --doctor --repo . --home sigma-workspace --json` to verify the configuration seal and emit the bound receipt.
 
 ## Start Here
 
-- New to this repository? Read **[START_HERE.md](START_HERE.md)** for the chat-only, AOS/UCF, and local seed paths.
+- New to this repository? Read **[START_HERE.md](START_HERE.md)** for the offline first quest, chat-only preview, AOS/UCF, and local seed paths.
 - Looking for contributor rules? Read **[CONTRIBUTING.md](CONTRIBUTING.md)** (UCF-aligned authority, 6-tier evidence labels, Small-Fix Fast Path).
 - Running AdventureNLearn's AOS or UCF? Read **[interop/AOS_INTEROP.md](interop/AOS_INTEROP.md)**.
 - Agent index: **[llms.txt](llms.txt)**.
@@ -35,7 +50,7 @@ python verify_seed.py
 
 ---
 
-## Architecture: 15 Self-Contained Organs
+## Architecture: Self-Contained Organs
 
 ### Core Fleet & Substrate Organs (v2 Baseline)
 | Organ | Invariant Enforced |
@@ -58,11 +73,13 @@ python verify_seed.py
 | `organs/closed-harvest-loop/` | Idempotent `op="consume"` wave digests, non-inflation probation gate, novelty dedupe, thread-locked receipt chain. |
 | `organs/immune-monitored/` | Tri-state organ monitor (`healthy`, `paused`, `unhealthy`, `degraded`) with clean pause-file support (`immune_shell.py`). |
 | `organs/aos-bridge/` | Canonical profile drift linter (`profile_drift_lint.py`) + executable release safety gate (`public_release_gate.py`). |
-| `organs/babelfish-protocol/` | Optical LLM card (`babelfish.png`) + embedded `sigma_babelfish_v1` PNG chunk & Merkle multiproof verifier (`babelfish.py`). |
+| `organs/babelfish-protocol/` | Optical LLM card (`babelfish.png`) + embedded `sigma_babelfish_v1` PNG chunk, Merkle multiproof verifier (`babelfish.py`), offline inventory (`local_inventory.py`), and onboarding readback (`onboarding.py`). |
+| `organs/replay-gated-routing/` | Chronological paired replay harness for routing placement changes (`standing_wave_replay.py`). |
+| `organs/bounded-walk/` | Iterative `os.scandir` directory walker with symlink/reparse skipping and directory pruning (`bounded_walk.py`). |
 
 ### Substrate Directories
 - `AGENTS.md` - repository laws for Codex CLI, Claude, OpenCode, and Gemini agents.
-- `boot/` - Kintsugi machine-absorption ISO pipeline, `boot/mag_grow.py` (Hermes-style probe/dry-run/apply/doctor), `boot/codex_auto_update.py` (worktree-isolated Codex branch + PR auto-updater), and zero-dependency `sigma_spore_capsule.py`.
+- `boot/` - Kintsugi machine-absorption ISO pipeline, `boot/mag_grow.py` (Hermes-style probe/dry-run/apply/doctor with bound plan/approval/receipt IDs), `boot/codex_auto_update.py` (worktree-isolated Codex branch + PR auto-updater), and zero-dependency `sigma_spore_capsule.py`.
 - `fleet/` - Capability-routed provider matrix, node envelopes, and allowlists.
 - `kernel/` - Native C99 organs (`bare_gguf_loader.c`, `bare_ractor_runner.c`, `mmap_estate_arena.c`, `sovereign_rib_kernel.c`).
 - `interop/` - Practical bridge guide and canonical rules/blocklist examples for AOS and UCF users.
