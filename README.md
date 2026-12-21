@@ -1,3 +1,5 @@
+![SIGMA-OS Hero Banner](sigma_banner.png)
+
 # SIGMA-OS - Sovereign Infrastructure for Governed Mesh Agents
 
 **Take your data home. See what you have before you set anything up.**
