@@ -2,12 +2,19 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 from babelfish import embed_text_chunk, mint_carrier
-from onboarding import LOAD_KEY, LOAD_REQUEST, audit_readback, main, preview_image
+from onboarding import LOAD_KEY, LOAD_REQUEST, audit_readback, main, preview_image, preview_request
+
+BOOT_DIR = Path(__file__).resolve().parents[2] / "boot"
+if str(BOOT_DIR) not in sys.path:
+    sys.path.insert(0, str(BOOT_DIR))
+
+from mag_grow import apply_spec, run_doctor, synthesize_spec  # noqa: E402
 
 
 def test_qr_request_returns_preview_without_authority(capsys: pytest.CaptureFixture[str]) -> None:
@@ -110,3 +117,46 @@ def test_empty_and_duplicate_readback() -> None:
     events.append(events[-1])
     with pytest.raises(ValueError, match="unique"):
         audit_readback(events)
+
+
+def test_mag_grow_emitted_events_feed_readback_directly_and_reject_stale_receipt(tmp_path: Path) -> None:
+    repo = tmp_path / "seed"
+    repo.mkdir()
+    (repo / "README.md").write_text("# Seed\n", encoding="utf-8")
+    image = tmp_path / "babelfish.png"
+    mint_carrier(repo, image)
+
+    load_ev = preview_request(json.dumps(LOAD_REQUEST))["event"]
+    verify_ev = preview_image(image, repo, previous=load_ev["id"])["event"]
+    discover_ev = {"id": "discover-1", "phase": 2, "previous": verify_ev["id"]}
+
+    home = tmp_path / "workspace"
+    spec1 = synthesize_spec({"ollama_models": ["gemma:2b"], "env_key_names": ["OPENROUTER_API_KEY"]}, mode="sovereign-fleet")
+    dry1 = apply_spec(spec1, home, dry_run=True, previous=discover_ev["id"])
+    app1 = apply_spec(spec1, home, dry_run=False, approved_plan=dry1["plan_id"], by="owner", previous=dry1["plan_id"])
+    doc1 = run_doctor(home, expected_plan=dry1["plan_id"], expected_approval=app1["approval_id"], previous=app1["approval_id"])
+
+    plan1_res = audit_readback([load_ev, verify_ev, discover_ev, dry1["event"], app1["event"], doc1["event"]])
+    assert (plan1_res["claimed"], plan1_res["reported_passes"], plan1_res["delivered"], plan1_res["gamma"]) == (1, 1, 1, 0)
+    assert plan1_res["relationship"] is True
+
+    spec2 = json.loads(json.dumps(spec1))
+    spec2["profiles"]["offline-local"]["model"] = "qwen2.5-coder:7b"
+    dry2 = apply_spec(spec2, home, dry_run=True, overwrite_profiles=True, previous=discover_ev["id"])
+    app2 = apply_spec(spec2, home, dry_run=False, overwrite_profiles=True, approved_plan=dry2["plan_id"], by="owner", previous=dry2["plan_id"])
+    doc2 = run_doctor(home, expected_plan=dry2["plan_id"], expected_approval=app2["approval_id"], previous=app2["approval_id"])
+
+    stale_doc = {**doc1["event"], "previous": app2["approval_id"]}
+    stale_res = audit_readback([load_ev, verify_ev, discover_ev, dry2["event"], app2["event"], stale_doc])
+    assert (stale_res["claimed"], stale_res["reported_passes"], stale_res["delivered"], stale_res["gamma"]) == (1, 1, 0, 1)
+    assert stale_res["relationship"] is False
+
+    cur_res = audit_readback([load_ev, verify_ev, discover_ev, dry2["event"], app2["event"], doc2["event"]])
+    assert (cur_res["claimed"], cur_res["reported_passes"], cur_res["delivered"], cur_res["gamma"]) == (1, 1, 1, 0)
+    assert cur_res["relationship"] is True
+
+    wrong_target_doc = {**doc2["event"], "target": str(tmp_path / "other-workspace")}
+    target_res = audit_readback([load_ev, verify_ev, discover_ev, dry2["event"], app2["event"], wrong_target_doc])
+    assert (target_res["claimed"], target_res["reported_passes"], target_res["delivered"], target_res["gamma"]) == (1, 1, 0, 1)
+    assert target_res["relationship"] is False
+
