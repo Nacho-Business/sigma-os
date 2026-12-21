@@ -7,6 +7,7 @@ Verifier: test_onboarding.py.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -56,18 +57,23 @@ def parse_request(raw: str) -> dict[str, str]:
     return dict(LOAD_REQUEST)
 
 
-def preview_request(raw: str, *, source: str = "request_only") -> dict[str, object]:
-    return {
+def preview_request(raw: str, *, source: str = "request_only", previous: str | None = None) -> dict[str, object]:
+    req = parse_request(raw)
+    out: dict[str, object] = {
         "status": "preview",
-        "request": parse_request(raw),
+        "request": req,
         "source": source,
         "authorized": False,
         "phases": [{"id": number, "name": name, "goal": goal} for number, name, goal in PHASES],
         "discovery": list(QUESTIONS),
     }
+    if source == "request_only":
+        canon = json.dumps(req, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        out["event"] = {"id": f"load-{hashlib.sha256(canon).hexdigest()[:12]}", "phase": 1, "previous": previous}
+    return out
 
 
-def preview_image(image: Path, repo: Path) -> dict[str, object]:
+def preview_image(image: Path, repo: Path, *, previous: str | None = None) -> dict[str, object]:
     if not repo.is_dir():
         raise ValueError("checkout directory is missing")
     if not image.is_file():
@@ -77,13 +83,19 @@ def preview_image(image: Path, repo: Path) -> dict[str, object]:
     if len(raw) > MAX_CARD_BYTES:
         raise ValueError("load card exceeds the size limit")
     request = extract_text_chunk(raw, LOAD_KEY)
-    preview = preview_request(request)
+    preview = preview_request(request, source="checkout_metadata_matched", previous=previous)
     provenance = json.loads(extract_text_chunk(raw, CHUNK_KEYWORD), object_pairs_hook=_unique_fields)
     expected = build_payload(repo)
     if not expected["source_files"] or provenance != expected:
         raise ValueError("carrier source metadata differs from the checkout")
     preview["source"] = "checkout_metadata_matched"
     preview["source_root"] = expected["merkle_root"]
+    preview["event"] = {
+        "id": f"verify-{expected['merkle_root'][:12]}",
+        "phase": 4,
+        "previous": previous,
+        "source_root": expected["merkle_root"],
+    }
     return preview
 
 
@@ -93,7 +105,7 @@ def audit_readback(events: object) -> dict[str, object]:
         raise ValueError("readback must be an array of events")
     seen: set[str] = set()
     previous_id = previous_phase = None
-    plan_id = approval_id = None
+    plan_id = approval_id = plan_target = None
     continuous = oriented = True
     related = None
     returns = claimed = reported = delivered = 0
@@ -114,17 +126,19 @@ def audit_readback(events: object) -> dict[str, object]:
 
         if phase == 8:
             returns += int(continuous and oriented and plan_return)
-            plan_id, approval_id = event_id, None
+            plan_id, approval_id, plan_target = event_id, None, event.get("target")
         elif phase == 5:
             claimed += 1
-            bound = plan_id is not None and event.get("plan") == plan_id
+            target_ok = (plan_target is None and event.get("target") is None) or (event.get("target") == plan_target)
+            bound = plan_id is not None and event.get("plan") == plan_id and target_ok
             approval_id = event_id if bound else None
             related = related is not False and bound
         elif phase == 7:
             outcome = event.get("outcome")
             if outcome not in ("pass", "fail"):
                 raise ValueError("receipt outcome must be pass or fail")
-            bound = approval_id is not None and event.get("plan") == plan_id and event.get("approval") == approval_id
+            target_ok = (plan_target is None and event.get("target") is None) or (event.get("target") == plan_target)
+            bound = approval_id is not None and event.get("plan") == plan_id and event.get("approval") == approval_id and target_ok
             related = related is not False and bound
             reported += int(outcome == "pass")
             last_delivered = continuous and oriented and bound and outcome == "pass"
@@ -154,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     inputs.add_argument("--image", type=Path, help="Original minted Babelfish PNG.")
     inputs.add_argument("--readback", type=Path, help="Local, observed onboarding event array.")
     parser.add_argument("--repo", type=Path, default=REPO_ROOT, help="Trusted source checkout for an original PNG.")
+    parser.add_argument("--previous", default=None, help="Prior observed event ID for readback chaining.")
     args = parser.parse_args(argv)
     try:
         if args.readback:
@@ -162,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             events = json.loads(args.readback.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
             preview = audit_readback(events)
         else:
-            preview = preview_image(args.image, args.repo) if args.image else preview_request(args.request)
+            preview = preview_image(args.image, args.repo, previous=args.previous) if args.image else preview_request(args.request, previous=args.previous)
     except (OSError, ValueError, KeyError, RecursionError) as error:
         print(json.dumps({"status": "rejected", "reason": str(error), "authorized": False}))
         return 2

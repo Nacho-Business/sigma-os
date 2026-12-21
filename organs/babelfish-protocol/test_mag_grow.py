@@ -96,3 +96,49 @@ def test_dry_run_overwrite_protection_sealed_env_example_and_doctor(tmp_path: Pa
     assert doc["exit_code"] == 1
     assert any("unsealed extra file: profiles/rogue.json" in m for m in doc["issues"])
     assert any("seal mismatch: .env.example" in m for m in doc["issues"])
+
+
+def test_plan_approval_and_doctor_receipt_binding_and_mismatch_fail_closed(tmp_path: Path) -> None:
+    home = tmp_path / "bound_home"
+    spec = synthesize_spec({"ollama_models": ["gemma:2b"], "env_key_names": ["DEEPSEEK_API_KEY"]}, mode="sovereign-fleet")
+
+    dry = apply_spec(spec, home, dry_run=True, previous="discover-1")
+    assert dry["applied"] is False and not home.exists()
+    assert dry["plan_id"].startswith("plan-")
+    assert dry["target"] == str(home.resolve())
+    assert dry["event"] == {"id": dry["plan_id"], "phase": 8, "previous": "discover-1", "target": str(home.resolve())}
+
+    with pytest.raises(ValueError, match="approved plan mismatch"):
+        apply_spec(spec, home, dry_run=False, approved_plan="plan-wrong")
+    assert not home.exists()
+
+    changed_spec = json.loads(json.dumps(spec))
+    changed_spec["profiles"]["offline-local"]["model"] = "llama3.2:3b"
+    with pytest.raises(ValueError, match="approved plan mismatch"):
+        apply_spec(changed_spec, home, dry_run=False, approved_plan=dry["plan_id"])
+    assert not home.exists()
+
+    applied = apply_spec(spec, home, dry_run=False, approved_plan=dry["plan_id"], by="tester")
+    assert applied["applied"] is True and applied["sealed_files"] == 4
+    assert applied["plan_id"] == dry["plan_id"]
+    assert applied["approval_id"].startswith("approve-")
+    assert applied["event"]["phase"] == 5 and applied["event"]["plan"] == dry["plan_id"]
+    assert applied["event"]["target"] == dry["target"]
+
+    seal = json.loads((home / ".config_seal.json").read_text(encoding="utf-8"))
+    assert seal["onboarding"]["plan_id"] == dry["plan_id"]
+    assert seal["onboarding"]["approval_id"] == applied["approval_id"]
+    assert seal["onboarding"]["target"] == dry["target"]
+
+    doc_ok = run_doctor(home, expected_plan=dry["plan_id"], expected_approval=applied["approval_id"])
+    assert doc_ok["exit_code"] == 0
+    assert doc_ok["event"]["phase"] == 7 and doc_ok["event"]["outcome"] == "pass"
+    assert doc_ok["event"]["plan"] == dry["plan_id"]
+    assert doc_ok["event"]["approval"] == applied["approval_id"]
+    assert doc_ok["event"]["target"] == dry["target"]
+
+    doc_bad = run_doctor(home, expected_plan="plan-other")
+    assert doc_bad["exit_code"] == 1
+    assert any("onboarding plan mismatch" in m for m in doc_bad["issues"])
+    assert doc_bad["event"]["outcome"] == "fail"
+
